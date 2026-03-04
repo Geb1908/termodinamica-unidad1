@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Termodinámica · Unidad 1 · Simulador</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #243048;
+    --accent: #f97316;
+    --accent2: #38bdf8;
+    --accent3: #a78bfa;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --hot: #ef4444;
+    --cold: #60a5fa;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse at 10% 20%, rgba(249,115,22,0.07) 0%, transparent 50%),
+      radial-gradient(ellipse at 90% 80%, rgba(56,189,248,0.07) 0%, transparent 50%);
+  }
+
+  code, .mono { font-family: 'Space Mono', monospace; }
+
+  /* Header */
+  .header-line {
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3));
+  }
+
+  /* Thermometer */
+  .thermo-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    position: relative;
+    height: 340px;
+  }
+
+  .thermo-tube {
+    width: 32px;
+    height: 280px;
+    background: rgba(15, 23, 42, 0.85);
+    border-radius: 16px 16px 0 0;
+    border: 2px solid var(--border);
+    border-bottom: none;
+    position: relative;
+    overflow: hidden;
+    box-shadow:
+      inset 2px 0 6px rgba(0,0,0,0.6),
+      inset -2px 0 4px rgba(0,0,0,0.3),
+      inset 0 0 16px rgba(0,0,0,0.5),
+      0 0 20px rgba(249,115,22,0.1);
+  }
+
+  /* Glass shine overlay on tube */
+  .thermo-tube::before {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 0;
+    width: 6px;
+    height: 100%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.04) 60%, transparent 100%);
+    border-radius: 3px;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .thermo-fill {
+    position: absolute;
+    bottom: 0;
+    left: 5px;
+    right: 5px;
+    transition: height 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.4s ease, box-shadow 0.4s ease;
+    border-radius: 3px 3px 0 0;
+    z-index: 1;
+  }
+
+  /* Menisco curvo en la cima de la columna */
+  .thermo-fill::after {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: 0;
+    right: 0;
+    height: 8px;
+    border-radius: 50% 50% 0 0 / 8px 8px 0 0;
+    background: inherit;
+    filter: brightness(1.5);
+  }
+
+  .thermo-bulb {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: background 0.4s ease, box-shadow 0.4s ease;
+    margin-top: -2px;
+  }
+
+  .thermo-bulb::after {
+    content: '';
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+    top: 8px;
+    left: 8px;
+  }
+
+  /* Tick marks */
+  .thermo-ticks {
+    position: absolute;
+    right: -28px;
+    top: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .tick {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .tick-line {
+    width: 10px;
+    height: 1px;
+    background: var(--muted);
+  }
+
+  .tick-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  /* Slider */
+  input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--surface2);
+    outline: none;
+    border: 1px solid var(--border);
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), #fb923c);
+    cursor: pointer;
+    border: 2px solid #fff;
+    box-shadow: 0 0 10px rgba(249,115,22,0.6);
+    transition: box-shadow 0.2s;
+  }
+
+  input[type=range]::-webkit-slider-thumb:hover {
+    box-shadow: 0 0 18px rgba(249,115,22,0.9);
+  }
+
+  input[type=range]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), #fb923c);
+    cursor: pointer;
+    border: 2px solid #fff;
+    box-shadow: 0 0 10px rgba(249,115,22,0.6);
+  }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    transition: border-color 0.2s;
+  }
+
+  .card:hover { border-color: rgba(249,115,22,0.3); }
+
+  .temp-badge {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .temp-badge::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.3s;
+    border-radius: 10px;
+  }
+
+  .temp-badge.pulse::before {
+    animation: badge-pulse 0.5s ease-out;
+  }
+
+  @keyframes badge-pulse {
+    0% { background: rgba(249,115,22,0.3); opacity: 1; }
+    100% { background: rgba(249,115,22,0); opacity: 0; }
+  }
+
+  /* Critical point buttons */
+  .crit-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    color: var(--text);
+    text-align: left;
+    font-family: 'Syne', sans-serif;
+  }
+
+  .crit-btn:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 16px rgba(249,115,22,0.2);
+    transform: translateY(-1px);
+  }
+
+  .crit-btn.active {
+    border-color: var(--accent);
+    background: rgba(249,115,22,0.1);
+  }
+
+  /* Explanation box */
+  .explanation-box {
+    background: rgba(56,189,248,0.05);
+    border: 1px solid rgba(56,189,248,0.2);
+    border-left: 3px solid var(--accent2);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 0.85rem;
+    line-height: 1.6;
+    color: #94a3b8;
+    min-height: 60px;
+    transition: all 0.3s ease;
+  }
+
+  /* Pressure inputs */
+  input[type=number] {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 10px 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.9rem;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input[type=number]:focus {
+    border-color: var(--accent2);
+    box-shadow: 0 0 0 2px rgba(56,189,248,0.15);
+  }
+
+  input[type=number]::-webkit-inner-spin-button { opacity: 0.3; }
+
+  select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 10px 12px;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.85rem;
+    width: 100%;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+
+  select:focus { border-color: var(--accent2); }
+
+  /* Pressure result */
+  .pressure-result {
+    background: linear-gradient(135deg, rgba(167,139,250,0.1), rgba(56,189,248,0.1));
+    border: 1px solid rgba(167,139,250,0.3);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+  }
+
+  /* Gauge visual */
+  .gauge-bar {
+    height: 10px;
+    border-radius: 5px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    margin-top: 8px;
+  }
+
+  .gauge-fill {
+    height: 100%;
+    border-radius: 5px;
+    transition: width 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.4s;
+  }
+
+  /* Section title */
+  .section-title {
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  /* Glow effects */
+  .glow-orange { box-shadow: 0 0 30px rgba(249,115,22,0.3); }
+  .glow-blue { box-shadow: 0 0 30px rgba(56,189,248,0.3); }
+
+  /* Animate in */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .fade-up { animation: fadeUp 0.5s ease forwards; }
+  .fade-up-2 { animation: fadeUp 0.5s 0.1s ease both; }
+  .fade-up-3 { animation: fadeUp 0.5s 0.2s ease both; }
+
+  /* Diagram pressure */
+  .pressure-diagram {
+    position: relative;
+    height: 80px;
+    background: var(--surface2);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+  }
+
+  .p-atm-bar {
+    height: 100%;
+    background: linear-gradient(180deg, rgba(56,189,248,0.3), rgba(56,189,248,0.1));
+    border-right: 2px dashed rgba(56,189,248,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: width 0.4s ease;
+    position: relative;
+  }
+
+  .p-man-bar {
+    height: 100%;
+    background: linear-gradient(180deg, rgba(249,115,22,0.3), rgba(249,115,22,0.1));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: width 0.4s ease;
+  }
+
+  /* Formula display */
+  .formula {
+    font-family: 'Space Mono', monospace;
+    font-size: 1rem;
+    color: var(--accent3);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 16px;
+    text-align: center;
+    letter-spacing: 0.05em;
+  }
+
+  /* Float label */
+  .float-temp {
+    position: absolute;
+    right: -75px;
+    background: rgba(249,115,22,0.9);
+    color: white;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    padding: 3px 7px;
+    border-radius: 4px;
+    pointer-events: none;
+    transition: bottom 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    white-space: nowrap;
+    z-index: 10;
+  }
+
+  .float-temp::before {
+    content: '';
+    position: absolute;
+    left: -5px;
+    top: 50%;
+    transform: translateY(-50%);
+    border-width: 4px 5px 4px 0;
+    border-style: solid;
+    border-color: transparent rgba(249,115,22,0.9) transparent transparent;
+  }
+
+  @media (max-width: 640px) {
+    .float-temp { right: -68px; font-size: 9px; }
+  }
+</style>
+</head>
+<body class="py-6 px-4">
+
+<div class="header-line mb-6"></div>
+
+<!-- HEADER -->
+<header class="max-w-4xl mx-auto mb-8 fade-up">
+  <div class="flex items-start justify-between flex-wrap gap-3">
+    <div>
+      <p class="section-title mb-1">Termodinámica</p>
+      <h1 class="text-3xl sm:text-4xl font-extrabold leading-tight">
+        Unidad 1
+        <span style="color: var(--accent)">·</span>
+        <span style="background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Simulador</span>
+      </h1>
+      <p class="text-sm mt-1" style="color: var(--muted)">Temperatura, Escalas y Presión Absoluta</p>
+    </div>
+    <div class="text-right">
+      <div class="text-xs font-bold px-3 py-1 rounded-full" style="background: rgba(249,115,22,0.15); color: var(--accent); border: 1px solid rgba(249,115,22,0.3)">
+        Interactivo
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-4xl mx-auto space-y-6">
+
+  <!-- ═══════════════════════════════════════════════════════
+       SECCIÓN 1: TERMÓMETRO + ESCALAS
+  ═══════════════════════════════════════════════════════ -->
+  <section class="card p-5 sm:p-6 fade-up-2">
+    <p class="section-title mb-4">01 · Temperatura y Escalas</p>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-start">
+
+      <!-- Termómetro -->
+      <div class="flex flex-col items-center gap-4">
+        <div class="thermo-container">
+          <!-- Tubo -->
+          <div class="thermo-tube" id="thermoTube">
+            <div class="thermo-fill" id="thermoFill"></div>
+            <!-- Ticks inside tube area -->
+          </div>
+
+          <!-- Bulbo -->
+          <div class="thermo-bulb" id="thermoBulb"></div>
+
+          <!-- Float label -->
+          <div class="float-temp" id="floatLabel">0°C</div>
+        </div>
+
+        <!-- Slider -->
+        <div class="w-full max-w-xs">
+          <div class="flex justify-between text-xs mb-1" style="color: var(--muted)">
+            <span class="mono">−273°C</span>
+            <span class="mono">+500°C</span>
+          </div>
+          <input type="range" id="tempSlider" min="-273" max="500" value="20" step="1" class="w-full">
+          <div class="flex justify-between text-xs mt-1" style="color: var(--muted)">
+            <span>Cero Abs.</span>
+            <span>Desliza</span>
+            <span>Máx.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Valores de escalas -->
+      <div class="space-y-3">
+        <p class="text-sm font-semibold mb-3" style="color: var(--accent2)">Conversión simultánea</p>
+
+        <div class="temp-badge" id="badge-C">
+          <div class="flex justify-between items-center">
+            <div>
+              <p class="section-title">Celsius</p>
+              <p class="text-2xl font-extrabold mono" id="val-C">20.0</p>
+            </div>
+            <div class="text-4xl font-black opacity-20">°C</div>
+          </div>
+          <p class="text-xs mt-1" style="color: var(--muted)">Escala de referencia práctica (0 = agua congela, 100 = agua hierve a 1 atm)</p>
+        </div>
+
+        <div class="temp-badge" id="badge-K">
+          <div class="flex justify-between items-center">
+            <div>
+              <p class="section-title">Kelvin</p>
+              <p class="text-2xl font-extrabold mono" style="color: var(--accent2)" id="val-K">293.2</p>
+            </div>
+            <div class="text-4xl font-black opacity-20" style="color: var(--accent2)">K</div>
+          </div>
+          <p class="text-xs mt-1" style="color: var(--muted)">Sistema Internacional · T(K) = T(°C) + 273.15</p>
+        </div>
+
+        <div class="temp-badge" id="badge-F">
+          <div class="flex justify-between items-center">
+            <div>
+              <p class="section-title">Fahrenheit</p>
+              <p class="text-2xl font-extrabold mono" style="color: var(--accent)" id="val-F">68.0</p>
+            </div>
+            <div class="text-4xl font-black opacity-20" style="color: var(--accent)">°F</div>
+          </div>
+          <p class="text-xs mt-1" style="color: var(--muted)">Sistema imperial · T(°F) = T(°C) × 9/5 + 32</p>
+        </div>
+
+        <div class="temp-badge" id="badge-R">
+          <div class="flex justify-between items-center">
+            <div>
+              <p class="section-title">Rankine</p>
+              <p class="text-2xl font-extrabold mono" style="color: var(--accent3)" id="val-R">527.7</p>
+            </div>
+            <div class="text-4xl font-black opacity-20" style="color: var(--accent3)">°R</div>
+          </div>
+          <p class="text-xs mt-1" style="color: var(--muted)">Escala absoluta en sistema imperial · T(°R) = T(°F) + 459.67</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════
+       SECCIÓN 2: PUNTOS CRÍTICOS
+  ═══════════════════════════════════════════════════════ -->
+  <section class="card p-5 sm:p-6 fade-up-3">
+    <p class="section-title mb-4">02 · Puntos Críticos de Referencia</p>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+      <button class="crit-btn" onclick="jumpTo(-273.15, 'abs')" id="btn-abs">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="text-xl">❄️</span>
+          <span class="font-bold text-sm">Cero Absoluto</span>
+        </div>
+        <p class="text-xs mono" style="color: var(--accent2)">−273.15 °C · 0 K</p>
+      </button>
+
+      <button class="crit-btn" onclick="jumpTo(0, 'freeze')" id="btn-freeze">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="text-xl">🧊</span>
+          <span class="font-bold text-sm">Congelación del Agua</span>
+        </div>
+        <p class="text-xs mono" style="color: var(--accent2)">0 °C · 273.15 K</p>
+      </button>
+
+      <button class="crit-btn" onclick="jumpTo(100, 'boil')" id="btn-boil">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="text-xl">♨️</span>
+          <span class="font-bold text-sm">Ebullición del Agua</span>
+        </div>
+        <p class="text-xs mono" style="color: var(--accent2)">100 °C · 373.15 K</p>
+      </button>
+    </div>
+
+    <div class="explanation-box" id="explanation-box">
+      <span style="color: var(--accent2)">☝️</span> Pulsa un botón para explorar cada punto crítico y su significado físico.
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════
+       SECCIÓN 3: PRESIÓN ABSOLUTA
+  ═══════════════════════════════════════════════════════ -->
+  <section class="card p-5 sm:p-6">
+    <p class="section-title mb-1">03 · Presión Absoluta</p>
+    <p class="text-xs mb-5" style="color: var(--muted)">Calcula la presión absoluta a partir de la presión manométrica y la atmosférica local.</p>
+
+    <div class="formula mb-5">
+      P<sub style="font-size:0.75em">abs</sub> = P<sub style="font-size:0.75em">man</sub> + P<sub style="font-size:0.75em">atm</sub>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-5">
+
+      <!-- Presión Manométrica -->
+      <div>
+        <label class="section-title block mb-2">Presión Manométrica (kPa)</label>
+        <input type="number" id="p-man" value="100" min="-101.325" max="2000" step="1"
+               oninput="updatePressure()" placeholder="ej. 100">
+        <p class="text-xs mt-1" style="color: var(--muted)">Medida por manómetro relativa a P<sub>atm</sub>. Puede ser negativa (vacío).</p>
+
+        <div class="gauge-bar mt-3">
+          <div class="gauge-fill" id="gauge-man"></div>
+        </div>
+      </div>
+
+      <!-- Presión Atmosférica -->
+      <div>
+        <label class="section-title block mb-2">Presión Atmosférica (altitud)</label>
+        <select id="p-atm-select" onchange="selectAtmPreset()">
+          <option value="101.325">Nivel del mar (101.325 kPa)</option>
+          <option value="89.874">Ciudad de México ~2240 m (89.874 kPa)</option>
+          <option value="79.495">Bogotá ~2640 m (79.495 kPa)</option>
+          <option value="54.048">La Paz ~3600 m (54.048 kPa)</option>
+          <option value="26.5">Everest ~8849 m (26.5 kPa)</option>
+          <option value="custom">Valor personalizado…</option>
+        </select>
+
+        <div id="custom-atm-wrapper" class="hidden mt-2">
+          <input type="number" id="p-atm-custom" value="101.325" min="1" max="110" step="0.001"
+                 oninput="updatePressure()" placeholder="Ingrese valor en kPa">
+        </div>
+
+        <p class="text-xs mt-1" style="color: var(--muted)">Varía con la altitud. A mayor altitud, menor presión.</p>
+        <div class="gauge-bar mt-3">
+          <div class="gauge-fill" id="gauge-atm"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Diagrama visual -->
+    <div class="pressure-diagram mb-5" id="pressure-diagram">
+      <div class="p-atm-bar" id="p-atm-visual">
+        <span class="text-xs font-bold mono" style="color: var(--accent2); writing-mode: vertical-rl; transform: rotate(180deg)">P<sub>atm</sub></span>
+      </div>
+      <div class="p-man-bar" id="p-man-visual">
+        <span class="text-xs font-bold mono" style="color: var(--accent); writing-mode: vertical-rl; transform: rotate(180deg)">P<sub>man</sub></span>
+      </div>
+    </div>
+
+    <!-- Resultado -->
+    <div class="pressure-result">
+      <p class="section-title mb-2">Presión Absoluta</p>
+      <div class="flex items-center justify-center gap-3 flex-wrap">
+        <div>
+          <p class="text-4xl font-black mono" style="color: var(--accent3)" id="p-abs-kpa">201.3</p>
+          <p class="text-xs" style="color: var(--muted)">kPa</p>
+        </div>
+        <div style="color: var(--muted)" class="text-2xl">=</div>
+        <div>
+          <p class="text-2xl font-bold mono" style="color: var(--accent2)" id="p-abs-bar">2.013</p>
+          <p class="text-xs" style="color: var(--muted)">bar</p>
+        </div>
+        <div style="color: var(--muted)" class="text-2xl">=</div>
+        <div>
+          <p class="text-2xl font-bold mono" style="color: var(--accent)" id="p-abs-atm">1.987</p>
+          <p class="text-xs" style="color: var(--muted)">atm</p>
+        </div>
+        <div style="color: var(--muted)" class="text-2xl">=</div>
+        <div>
+          <p class="text-2xl font-bold mono" style="color: #a3e635" id="p-abs-psi">29.20</p>
+          <p class="text-xs" style="color: var(--muted)">psi</p>
+        </div>
+      </div>
+
+      <div id="pressure-note" class="mt-3 text-xs px-4" style="color: var(--muted)"></div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="text-center py-4 text-xs" style="color: var(--muted)">
+    <p>Simulador educativo · Termodinámica Unidad 1</p>
+  </footer>
+
+</main>
+
+<script>
+// ════════════════════════════════════════════════════
+//  UTILIDADES
+// ════════════════════════════════════════════════════
+
+const slider     = document.getElementById('tempSlider');
+const thermoFill = document.getElementById('thermoFill');
+const thermoBulb = document.getElementById('thermoBulb');
+const floatLabel = document.getElementById('floatLabel');
+
+const MIN_C = -273.15;
+const MAX_C = 500;
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function lerp(a, b, t)  { return a + (b - a) * t; }
+
+// Formatea un número usando coma como separador decimal
+function fmt(num, decimals) {
+  return num.toFixed(decimals).replace('.', ',');
+}
+
+// ════════════════════════════════════════════════════
+//  TEMPERATURA
+// ════════════════════════════════════════════════════
+
+function celsiusToKelvin(c)     { return c + 273.15; }
+function celsiusToFahrenheit(c) { return c * 9/5 + 32; }
+function celsiusToRankine(c)    { return celsiusToFahrenheit(c) + 459.67; }
+
+function tempToColor(c) {
+  if (c <= 0) {
+    const t = clamp((c - MIN_C) / (0 - MIN_C), 0, 1);
+    const r = Math.round(lerp(10, 96, t));
+    const g = Math.round(lerp(30, 165, t));
+    const b = Math.round(lerp(100, 250, t));
+    return `rgb(${r},${g},${b})`;
+  } else if (c <= 100) {
+    const t = c / 100;
+    const r = Math.round(lerp(96, 249, t));
+    const g = Math.round(lerp(165, 115, t));
+    const b = Math.round(lerp(250, 22, t));
+    return `rgb(${r},${g},${b})`;
+  } else {
+    const t = clamp((c - 100) / 400, 0, 1);
+    const r = Math.round(lerp(249, 239, t));
+    const g = Math.round(lerp(115, 68, t));
+    const b = Math.round(lerp(22, 22, t));
+    return `rgb(${r},${g},${b})`;
+  }
+}
+
+function updateThermometer(c) {
+  const pct = clamp((c - MIN_C) / (MAX_C - MIN_C), 0, 1) * 100;
+  const color = tempToColor(c);
+
+  // Columna de mercurio: mismo color dinámico que el bulbo,
+  // con gradiente lateral para efecto metálico/líquido
+  thermoFill.style.height = pct + '%';
+  thermoFill.style.background = color;
+  thermoFill.style.boxShadow = `0 0 14px ${color}, inset 1px 0 4px rgba(255,255,255,0.25), inset -1px 0 4px rgba(0,0,0,0.3)`;
+
+  // Bulbo: mismo color
+  thermoBulb.style.background = `radial-gradient(circle at 35% 35%, ${color}, ${color}cc)`;
+  thermoBulb.style.boxShadow = `0 0 28px ${color}, 0 0 8px ${color}`;
+
+  // Etiqueta flotante
+  const tubeH = 280;
+  const fillPx = pct / 100 * tubeH;
+  floatLabel.style.bottom = (fillPx + 20) + 'px';
+  floatLabel.textContent = fmt(c, 1) + '°C';
+}
+
+function updateScales(c) {
+  const K = celsiusToKelvin(c);
+  const F = celsiusToFahrenheit(c);
+  const R = celsiusToRankine(c);
+
+  document.getElementById('val-C').textContent = fmt(c, 1);
+  document.getElementById('val-K').textContent = fmt(K, 2);
+  document.getElementById('val-F').textContent = fmt(F, 1);
+  document.getElementById('val-R').textContent = fmt(R, 2);
+
+  const color = tempToColor(c);
+  ['badge-C','badge-K','badge-F','badge-R'].forEach(id => {
+    document.getElementById(id).classList.add('pulse');
+    setTimeout(() => document.getElementById(id).classList.remove('pulse'), 500);
+  });
+
+  const pct = clamp((c - MIN_C) / (MAX_C - MIN_C), 0, 1) * 100;
+  slider.style.background = `linear-gradient(to right, ${color} ${pct}%, var(--surface2) ${pct}%)`;
+}
+
+function updateAll(c) {
+  updateThermometer(c);
+  updateScales(c);
+}
+
+slider.addEventListener('input', () => {
+  updateAll(parseFloat(slider.value));
+});
+
+updateAll(20);
+
+// ════════════════════════════════════════════════════
+//  PUNTOS CRÍTICOS
+// ════════════════════════════════════════════════════
+
+const EXPLANATIONS = {
+  abs: `
+    <strong style="color: #60a5fa">Cero Absoluto (0 K = −273,15 °C)</strong><br>
+    Es la temperatura más baja posible en el universo. A esta temperatura, el movimiento térmico de las partículas se detendría por completo (en la descripción clásica). En realidad, el principio de incertidumbre de Heisenberg impide que las partículas alcancen el reposo total. <em>Ningún sistema físico puede alcanzar el cero absoluto</em> — solo aproximarse a él (3er Ley de la Termodinámica).
+  `,
+  freeze: `
+    <strong style="color: #60a5fa">Punto de Congelación del Agua (0 °C = 273,15 K)</strong><br>
+    A esta temperatura y presión de 1 atm, el agua líquida y el hielo coexisten en equilibrio de fase. Las moléculas de H₂O tienen suficiente energía cinética media para romper los enlaces del cristal de hielo, pero exactamente en el umbral donde la red cristalina comienza a formarse. Define el 0 °C en la escala Celsius.
+  `,
+  boil: `
+    <strong style="color: #f97316">Punto de Ebullición del Agua (100 °C = 373,15 K)</strong><br>
+    A 1 atm de presión, la presión de vapor del agua iguala la presión atmosférica. Las moléculas de H₂O adquieren suficiente energía para escapar del líquido y pasar a la fase gaseosa. <em>A mayor altitud, la presión cae y el agua hierve a menor temperatura</em> — ¡por eso cocinar tarda más en la montaña!
+  `
+};
+
+function jumpTo(celsius, key) {
+  slider.value = celsius;
+  updateAll(celsius);
+
+  document.getElementById('explanation-box').innerHTML = EXPLANATIONS[key];
+
+  ['btn-abs','btn-freeze','btn-boil'].forEach(id => {
+    document.getElementById(id).classList.remove('active');
+  });
+  const btnMap = { abs: 'btn-abs', freeze: 'btn-freeze', boil: 'btn-boil' };
+  document.getElementById(btnMap[key]).classList.add('active');
+}
+
+// ════════════════════════════════════════════════════
+//  PRESIÓN
+// ════════════════════════════════════════════════════
+
+function getAtmPressure() {
+  const sel = document.getElementById('p-atm-select').value;
+  if (sel === 'custom') {
+    return parseFloat(document.getElementById('p-atm-custom').value) || 101.325;
+  }
+  return parseFloat(sel);
+}
+
+function selectAtmPreset() {
+  const sel = document.getElementById('p-atm-select').value;
+  const wrapper = document.getElementById('custom-atm-wrapper');
+  wrapper.classList.toggle('hidden', sel !== 'custom');
+  updatePressure();
+}
+
+function updatePressure() {
+  const pMan = parseFloat(document.getElementById('p-man').value) || 0;
+  const pAtm = getAtmPressure();
+  const pAbs = pMan + pAtm;
+
+  document.getElementById('p-abs-kpa').textContent = fmt(pAbs, 3);
+  document.getElementById('p-abs-bar').textContent = fmt(pAbs / 100, 4);
+  document.getElementById('p-abs-atm').textContent = fmt(pAbs / 101.325, 4);
+  document.getElementById('p-abs-psi').textContent = fmt(pAbs * 0.145038, 3);
+
+  let note = '';
+  if (pAbs < 0) {
+    note = '⚠️ La presión absoluta no puede ser negativa. Revisa los valores ingresados.';
+    document.getElementById('p-abs-kpa').style.color = '#ef4444';
+  } else if (pMan < 0) {
+    note = '🔵 Presión manométrica negativa → condición de vacío parcial (P<sub>abs</sub> < P<sub>atm</sub>).';
+    document.getElementById('p-abs-kpa').style.color = 'var(--accent2)';
+  } else if (pMan === 0) {
+    note = '⚖️ P<sub>man</sub> = 0 → P<sub>abs</sub> = P<sub>atm</sub>. Sin diferencia con el entorno.';
+    document.getElementById('p-abs-kpa').style.color = 'var(--accent3)';
+  } else {
+    note = '🟠 Presión manométrica positiva → sistema a mayor presión que la atmósfera local.';
+    document.getElementById('p-abs-kpa').style.color = 'var(--accent3)';
+  }
+  document.getElementById('pressure-note').innerHTML = note;
+
+  const manAbs = Math.abs(pMan);
+  const total = Math.max(pAtm + manAbs, 1);
+  const atmPct = clamp(pAtm / total * 100, 5, 90);
+  const manPct = clamp(manAbs / total * 100, 0, 90);
+
+  document.getElementById('gauge-atm').style.width = atmPct + '%';
+  document.getElementById('gauge-atm').style.background = 'linear-gradient(90deg, var(--accent2), #0ea5e9)';
+  document.getElementById('gauge-man').style.width = manPct + '%';
+  document.getElementById('gauge-man').style.background = pMan < 0
+    ? 'linear-gradient(90deg, #60a5fa, #818cf8)'
+    : 'linear-gradient(90deg, var(--accent), #fb923c)';
+
+  const diagTotal = Math.max(pAtm + Math.max(pMan, 0), pAtm, 1);
+  const atmW = clamp(pAtm / diagTotal * 100, 10, 80);
+  const manW = pMan > 0 ? clamp(pMan / diagTotal * 100, 5, 80) : 0;
+
+  document.getElementById('p-atm-visual').style.width = atmW + '%';
+  document.getElementById('p-man-visual').style.width = manW + '%';
+}
+
+updatePressure();
+</script>
+</body>
+</html>
